@@ -24,7 +24,7 @@ struct Debug {
     }
 }
 
-func buildPrinter(formatOpt: Format?, outFileFmt: FileType, outputFile: String?) throws -> TablePrinter {    
+func buildPrinter(formatOpt: Format?, outFileFmt: String, outputFile: String?) throws -> TablePrinter {    
     let outHandle: FileHandle
 
     if let outFile = outputFile {
@@ -40,9 +40,9 @@ func buildPrinter(formatOpt: Format?, outFileFmt: FileType, outputFile: String?)
         return CustomFormatTablePrinter(format: formatOpt, outHandle: outHandle)
     }
 
-    if (outFileFmt == .table) {
+    if (outFileFmt == "table") {
         return PrettyTablePrinter(outHandle: outHandle)
-    } else if (outFileFmt == .csv) {
+    } else if (outFileFmt == "csv") {
         return CsvTablePrinter(delimeter: ",", outHandle: outHandle)
     } else {
         throw RuntimeError("Unsupported output format \(outFileFmt)")
@@ -93,7 +93,7 @@ struct MainApp: AsyncParsableCommand {
     @Option(name: .customLong("header"), help: "Override header. Columns should be specified separated by comma.")
     var header: String?
 
-    @Option(name: .customLong("types"), help: "Optionally specify column types explicitly. If not set, the tool will try to detect types automatically. Example: --types string,number,date or in short form . Supported types: string, number, date, boolean.")
+    @Option(name: .customLong("types"), help: "Optionally specify column types explicitly. If not set, the tool will try to detect types automatically. Example: --types string,number,date,boolean or in short form sndb. Supported types: string, number, date, boolean.")
     var columnTypes: String?
 
     @Option(name: .customLong("columns"), help: "Speficies a comma separated list of columns to show in the output. Not compatible with --print.")
@@ -108,8 +108,8 @@ struct MainApp: AsyncParsableCommand {
     @Option(name: [.customLong("print")], help: "Format output accorindg to format string. Use ${column name} to print column value. Expression #{cmd} can be used to execute command. Example: Column1 value is ${column1} and execution result #{curl service/${column2}}.")
     var printFormat: String?
 
-    @Option(name: [.customLong("as")], help: "Prints output in the specified format. Supported formats: table (default) or csv.")
-    var asFormat: String? 
+    @Option(name: [.customLong("as")], help: "Prints output in the specified format. Supported formats: table (default), csv or insert.")
+    var asFormat: String?
 
     @Option(name: [.customShort("f"), .customLong("filter")], 
                 help: ArgumentHelp(
@@ -147,7 +147,7 @@ struct MainApp: AsyncParsableCommand {
     @Option(name: .customLong("on"), help: "Speficies column names to join or diff on. Requires --join or --diff option. Syntax {table1 column}={table 2 column}. Example: --on city_id=id.")
     var joinCriteria: String?
 
-    @Option(name: .customLong("diff"), help: "Specifies a second file path to diff with the current one. Shows rows in first table that don't exist in second table by default. Use --diff-mode to control behavior.")
+    @Option(name: .customLong("diff"), help: "Specifies a second file path to diff with the current one. Shows rows in first table that don't exist in second table by default. Use --diff-mode to control behavior and --on to select columns.")
     var diffFile: String?
 
     @Option(name: .customLong("diff-mode"), help: "Controls diff behavior. Options: left - show rows only in first table, right - show rows only in second table, both (default) - show rows from both tables with a marker column.")
@@ -181,7 +181,7 @@ struct MainApp: AsyncParsableCommand {
             debug("Generating \(generate) rows")
             table = ParsedTable.generated(rows: generate)
         } else {
-            table = try ParsedTable.parse(path: inputFile, hasHeader: !noInHeader, headerOverride: headerOverride, delimeter: delimeter, userTypes: userTypes)
+            table = try ParsedTable.parse(path: inputFile, hasHeader: !noInHeader, headerOverride: headerOverride, delimeter: delimeter, userTypes: userTypes)            
         }
         
         let parsedFilters = filters.isEmpty ? nil : try filters.map { try Filter.compile(filter: $0, header: table.header) }
@@ -257,7 +257,7 @@ struct MainApp: AsyncParsableCommand {
             table = HideColumnsTableView(table: table, hideColumns: removeColumns)
         }
 
-        let printer = try buildPrinter(formatOpt: formatOpt, outFileFmt: try FileType.outFormat(strFormat: asFormat), outputFile: outputFile)
+        let printer = try buildPrinter(formatOpt: formatOpt, outFileFmt: asFormat ?? "table", outputFile: outputFile)
 
         // when print format is set, header is not relevant anymore
         if !skipOutHeader {

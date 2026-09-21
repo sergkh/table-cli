@@ -140,6 +140,8 @@ class ParsedTable: Table {
                 let types = userTypes ?? CellType.infer(rows: dataRows.map { try! ParsedTable.readRowComponents($0, type: .table, delimeter: "│", trim: true) })
                 let header = (headerOverride ?? parsedHeader).withTypes(types)
 
+                printColumnTypes(header: header)
+
                 return (TableConfig(header: header, type: FileType.table, delimeter: "│", trim: true), dataRows)
             } else if row.matches(ParsedTable.sqlHeaderPattern) { // SQL table header used in MySQL/MariaDB like '+----+-------+'
                 debug("Detected SQL like table format")
@@ -152,6 +154,8 @@ class ParsedTable: Table {
                 let types = userTypes ?? CellType.infer(rows: dataRows.map { try! ParsedTable.readRowComponents($0, type: .sql, delimeter: "|", trim: true) })
                 let header = (headerOverride ?? parsedHeader).withTypes(types)
 
+                printColumnTypes(header: header)
+
                 return (TableConfig(header: header, type: FileType.sql, delimeter: "|", trim: true), dataRows)
             } else if row.matches("^([A-Za-z_0-9\\s]+\\|\\s*)+[A-Za-z_0-9\\s]+$") { // Cassandra like header: name | name2 | name3
                 debug("Detected Cassandra like table format")
@@ -160,6 +164,9 @@ class ParsedTable: Table {
                 let types = userTypes ?? CellType.infer(rows: dataRows.map { try! ParsedTable.readRowComponents($0, type: .cassandraSql, delimeter: "|", trim: true) })
 
                 let header =  try! (headerOverride ?? Header(data: row, delimeter: "|", trim: true, hasOuterBorders: false, types: types)).withTypes(types)
+                
+                printColumnTypes(header: header)
+
                 return (TableConfig(header: header, type: FileType.cassandraSql, delimeter: "|", trim: true), dataRows)
             } else {
                 debug("Detected CSV like table format")
@@ -183,8 +190,10 @@ class ParsedTable: Table {
                         debug("Detected as CSV format with header separated by '\(d)' with \(colsCount) columns")
                         
                         let cachedRows = (hasHeader ?? true) ? dataRows : ([row] + dataRows)
-                        let types = CellType.infer(rows: cachedRows.map { try! Csv.parseLine($0, delimeter: d) })                    
+                        let types = userTypes ?? CellType.infer(rows: cachedRows.map { try! Csv.parseLine($0, delimeter: d) })                    
                         let header = (headerOverride ?? readHeader).withTypes(types)
+
+                        printColumnTypes(header: header)
 
                         return (TableConfig(header: header, type: FileType.csv, delimeter: d, trim: false), cachedRows)
                     } else {
@@ -237,4 +246,9 @@ class ParsedTable: Table {
         }
         return technicalRow(str) ? 1 : 0;
     }
+
+    private static func printColumnTypes(header: Header) {
+        debug("Column types: \(header.columnTypes().map { "\($0.key): \(CellType.toString($0.value))" }.joined(separator: ", "))")
+    }
+
 }

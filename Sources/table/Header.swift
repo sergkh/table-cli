@@ -70,6 +70,14 @@ class Header {
     func withTypes(_ types: [CellType]) -> Header {
       Header(components: cols, types: types)
     }
+
+    func columnTypes() -> [String: CellType] {
+        var result: [String: CellType] = [:]
+        for (index, col) in cols.enumerated() {
+            result[col] = index < types.count ? types[index] : .string
+        }
+        return result
+    }
 }
 
 extension Header {

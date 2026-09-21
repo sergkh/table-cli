@@ -37,7 +37,7 @@ enum CellType {
       }
     }
   }
-  
+
   // Infers cell types from the first few rows of data
   // TODO: handle more complex cases when the first row is null
   static func infer(rows: [[String]]) -> [CellType] {
@@ -76,19 +76,19 @@ enum CellType {
       }
     }
 
-    debug("Inferred cell types: \(CellType.toString(types))")
-
     return types
   }
 
   static func toString(_ types: [CellType]) -> String {
-    return types.map { type in
-      switch type {
-        case .string: return "string"
-        case .number: return "number"
-        case .date: return "date"
-        case .boolean: return "boolean"
-      }
-    }.joined(separator: ", ")
+    return types.map { type in toString(type) }.joined(separator: ", ")
+  }
+
+  static func toString(_ type: CellType) -> String {
+    switch type {
+      case .string: return "string"
+      case .number: return "number"
+      case .date: return "date"
+      case .boolean: return "boolean"
+    }
   }
 }
