@@ -19,16 +19,26 @@ class CsvTablePrinter: TablePrinter {
   }
 
   func writeHeader(header: Header) {
-    self.outHandle.write(header.cols.map({ r in r.contains(delimeter) ? ("\"" + r + "\"") : r }).joined(separator: delimeter).data(using: .utf8)!)
+    let line = header.cols.map(escaped).joined(separator: delimeter)
+    self.outHandle.write(Data(line.utf8))
     self.outHandle.write(newLine)
   }
 
   func writeRow(row: Row) {
-    self.outHandle.write(row.components.map({ r in r.value.contains(delimeter) ? ("\"" + r.value + "\"") : r.value }).joined(separator: delimeter).data(using: .utf8)!)
+    let line = row.components.map { escaped($0.value) }.joined(separator: delimeter)
+    self.outHandle.write(Data(line.utf8))
     self.outHandle.write(newLine)
   }
 
   func flush() {}
+
+  private func escaped(_ value: String) -> String {
+    if value.unicodeScalars.contains("\"") {
+      let doubled = value.replacingOccurrences(of: "\"", with: "\"\"", options: .literal)
+      return "\"" + doubled + "\""
+    }
+    return value.contains(delimeter) ? "\"" + value + "\"" : value
+  }
 }
 
 class CustomFormatTablePrinter: TablePrinter {

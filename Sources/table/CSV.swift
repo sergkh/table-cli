@@ -3,27 +3,33 @@ class Csv {
       var chunks = [String]()
       var curChunkBuf = ""
 
+      // A quote can share a Character with a following combining mark.
+      let scalars = line.unicodeScalars
+      let separator = delimeter.first
+      var quoted = false
       var idx = line.startIndex
-      while(idx < line.endIndex) {
-        let char = line[idx]    
-        if char == "\"" {
-          idx = line.index(after: idx) // skip quote
-
-          if idx < line.endIndex {
-            let quoteEnd = line[idx...].firstIndex(of: "\"") ?? line.endIndex
-            curChunkBuf.append(contentsOf: line[idx..<quoteEnd])
-            idx = quoteEnd
+      while idx < line.endIndex {
+        if scalars[idx] == "\"" {
+          scalars.formIndex(after: &idx)
+          if quoted, idx < line.endIndex, scalars[idx] == "\"" {
+            curChunkBuf.append("\"")
+            scalars.formIndex(after: &idx)
           } else {
-            idx = line.endIndex
+            quoted.toggle()
           }
-        } else if char == delimeter.first { // TODO: fixme
-          chunks.append(curChunkBuf)
-          curChunkBuf = ""
+        } else if quoted {
+          curChunkBuf.unicodeScalars.append(scalars[idx])
+          scalars.formIndex(after: &idx)
         } else {
-          curChunkBuf.append(char)
+          let char = line[idx]
+          if char == separator {
+            chunks.append(curChunkBuf)
+            curChunkBuf = ""
+          } else {
+            curChunkBuf.append(char)
+          }
+          line.formIndex(after: &idx)
         }
-        
-        idx = line.index(after: idx)
       }
 
       chunks.append(curChunkBuf)
