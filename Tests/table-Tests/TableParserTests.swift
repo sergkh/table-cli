@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import table
 
@@ -157,10 +158,6 @@ class TableParserTests: XCTestCase {
     func testQuotedFieldsWithQuotes() throws {
         // RFC 4180: If double-quotes are used to enclose fields, then a double-quote
         // appearing inside a field must be escaped by preceding it with another double quote.
-        // Note: Current implementation does not handle escaped quotes ("" -> ") per RFC 4180.
-        // The parser finds the first quote after an opening quote and treats everything
-        // between them as content, then continues. This means escaped quotes are treated
-        // as separate quoted sections, resulting in the quotes being stripped entirely.
         let table = try ParsedTable.parse(reader: ArrayLineReader(lines: [
             "name,description",
             "\"John \"\"Johnny\"\" Smith\",\"He said \"\"Hello\"\"\""
@@ -170,13 +167,36 @@ class TableParserTests: XCTestCase {
         XCTAssertEqual(table.header.components()[1], "description")
         
         let row = try table.next()!
-        // Current behavior: The parser treats each quote pair separately, so
-        // "John ""Johnny"" Smith" becomes "John " + "Johnny" + " Smith" = "John Johnny Smith"
-        // This is a limitation - RFC 4180 escaping is not fully supported
-        XCTAssertEqual(row.components[0].value, "John Johnny Smith")
-        XCTAssertEqual(row.components[1].value, "He said Hello")
+        XCTAssertEqual(row.components[0].value, "John \"Johnny\" Smith")
+        XCTAssertEqual(row.components[1].value, "He said \"Hello\"")
     }
-    
+
+    func testDoubledQuotesWithCustomDelimiter() throws {
+        let line = "\"\"\"\";\"a;\"\"b\"\"\";\"\"\"\"\"\";"
+        XCTAssertEqual(try Csv.parseLine(line, delimeter: ";"), ["\"", "a;\"b\"", "\"\"", ""])
+    }
+
+    func testQuotedFieldWithCombiningMarks() throws {
+        let fields = try Csv.parseLine("\"\u{301}A\"\"\u{301}B\",tail", delimeter: ",")
+        XCTAssertEqual(fields, ["\u{301}A\"\u{301}B", "tail"])
+    }
+
+    func testCsvPrinterEscapesQuotesInHeadersAndRows() {
+        let output = Pipe()
+        let printer = CsvTablePrinter(delimeter: ";", outHandle: output.fileHandleForWriting)
+        let header = Header(components: ["na\"me", "Quote; count", "plain"], types: [.string, .string, .string])
+        let row = Row(header: header, index: 0, components: ["\"start", "say \"Hi\"; yes", ""])
+
+        printer.writeHeader(header: header)
+        printer.writeRow(row: row)
+        printer.flush()
+        output.fileHandleForWriting.closeFile()
+
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        let expected = "\"na\"\"me\";\"Quote; count\";plain\n\"\"\"start\";\"say \"\"Hi\"\"; yes\";\n"
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), expected)
+    }
+
     func testQuotedFieldsWithNewlines() throws {
         let table = try ParsedTable.parse(reader: ArrayLineReader(lines: [
             "id,description",
